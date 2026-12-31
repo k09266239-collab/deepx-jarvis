@@ -294,6 +294,65 @@ object FileOpsHub {
         return FileOpResult(true, dst.path, "Restored '${dst.name}' back to its folder.")
     }
 
+    /**
+     * Copies a shareable FileProvider URI to the system clipboard and optionally launches
+     * targetPackage (e.g. WhatsApp or ChatGPT) directly via ACTION_SEND with EXTRA_STREAM so
+     * files can be attached/pasted immediately without manual file-picker clicks.
+     */
+    fun attachOrShareFile(
+        context: Context,
+        path: String,
+        targetPackage: String? = null,
+        caption: String = ""
+    ): FileOpResult {
+        val file = MediaAndFileHub.resolveConfinedFile(context, path)
+        if (!file.exists() || !file.isFile) {
+            throw IllegalArgumentException("Couldn't find file '${file.name}'.")
+        }
+        val authority = "${context.packageName}.fileprovider"
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, authority, file)
+        val ext = file.extension.lowercase(java.util.Locale.US)
+        val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+
+        // Put URI on clipboard so paste-capable apps (ChatGPT, WhatsApp, Docs) can paste directly.
+        runCatching {
+            val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+            val clip = android.content.ClipData.newUri(context.contentResolver, file.name, uri)
+            cm?.setPrimaryClip(clip)
+        }
+
+        val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(android.content.Intent.EXTRA_STREAM, uri)
+            if (caption.isNotBlank()) putExtra(android.content.Intent.EXTRA_TEXT, caption)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (!targetPackage.isNullOrBlank()) {
+                setPackage(targetPackage.trim())
+            }
+        }
+        val launchIntent = if (targetPackage.isNullOrBlank()) {
+            android.content.Intent.createChooser(sendIntent, "Attach ${file.name}")
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        } else {
+            sendIntent
+        }
+        if (targetPackage != null) {
+            context.grantUriPermission(
+                targetPackage.trim(),
+                uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        return runCatching {
+            context.startActivity(launchIntent)
+            val dest = targetPackage?.takeIf { it.isNotBlank() } ?: "share chooser"
+            FileOpResult(true, file.path, "Attached '${file.name}' directly to $dest and copied URI to clipboard.")
+        }.getOrElse { e ->
+            FileOpResult(false, file.path, "Copied '${file.name}' URI to clipboard, but couldn't launch target app: ${e.message}")
+        }
+    }
+
     private fun scanPath(context: Context, file: File) {
         runCatching {
             MediaScannerConnection.scanFile(context.applicationContext, arrayOf(file.path), null, null)

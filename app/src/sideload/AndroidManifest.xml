@@ -3,13 +3,19 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-      Minimal sideload flavor manifest:
-      Only Floating Overlay (SYSTEM_ALERT_WINDOW) and Screen Control (AccessibilityService).
-      Calls, SMS, Contacts, All-Files Storage, DND, Write Settings, Battery Optimization, and
-      Notification Listener permissions are intentionally omitted to keep permissions simple
-      and minimize Android / Play Protect friction.
+      Sideload flavor manifest:
+      Includes Floating Overlay (SYSTEM_ALERT_WINDOW), Screen Control (AccessibilityService),
+      and Full All-Files Access (MANAGE_EXTERNAL_STORAGE) so the inbuilt File Manager and
+      direct file-attach/share actions can read and manage all device files.
     -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 
     <application>
         <!-- Sideload uses the transparent circular Crystal Medallion overlay instead of Android's
@@ -48,6 +54,16 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/skydive_accessibility_config" />
         </service>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/skydive_file_paths" />
+        </provider>
     </application>
 
 </manifest>

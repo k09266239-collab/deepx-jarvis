@@ -50,16 +50,16 @@ internal object PromptHandoff {
         return Request(content,send)
     }
 
-    private val hint = Regex("""(?i)(?:ask anything|message chatgpt|ask chatgpt|message chat gpt|कुछ भी पूछें|चैटजीपीटी को संदेश भेजें)[.…]*""")
+    private val hint = Regex("""(?i)\b(?:ask anything|message chatgpt|ask chatgpt|message chat gpt)\b|कुछ भी पूछें|चैटजीपीटी को संदेश भेजें""")
     internal fun editor(tree: UiTreeSnapshot): UiNodeSnapshot? {
         if (tree.foregroundPackage != PACKAGE || tree.nodes.any { it.password }) return null
         return tree.nodes.singleOrNull { it.editable }?.takeIf { node ->
             node.leftPx >= 0 && node.rightPx <= tree.screenWidth &&
                 node.topPx >= tree.screenHeight * .24f && node.bottomPx <= tree.screenHeight &&
                 node.rightPx > node.leftPx && node.bottomPx > node.topPx && !node.scrollable &&
-                (hint.matches(node.hint) || hint.matches(node.label) ||
+                (hint.containsMatchIn(node.hint) || hint.containsMatchIn(node.label) ||
                     node.viewIdResourceName.substringAfterLast('/') in setOf("composer","message_input","prompt_input","composer_input") ||
-                    tree.nodes.any { hint.matches(it.label) && it.centerX in node.leftPx.toFloat()..node.rightPx.toFloat() &&
+                    tree.nodes.any { hint.containsMatchIn(it.label) && it.centerX in node.leftPx.toFloat()..node.rightPx.toFloat() &&
                         it.centerY in node.topPx.toFloat()..node.bottomPx.toFloat() })
         }
     }

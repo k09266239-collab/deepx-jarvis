@@ -2728,10 +2728,10 @@ fun ConnectedHomeScreen(
                                 customInstructionsInput = it
                                 AgentPrefs.setCustomInstructions(context, it)
                             },
-                            label = { Text("Custom instructions") },
-                            placeholder = { Text("e.g. Reply in Hinglish, keep answers short, be friendly") },
-                            minLines = 2,
-                            maxLines = 4,
+                            label = { Text("Personality prompt (normal & live chats)") },
+                            placeholder = { Text("Define Deepx's exact personality, tone, language, rules & behavior (e.g. Talk like Jarvis in Hinglish, remember every detail with date/time)...") },
+                            minLines = 4,
+                            maxLines = 8,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }

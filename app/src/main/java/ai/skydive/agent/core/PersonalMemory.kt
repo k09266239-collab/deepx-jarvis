@@ -75,7 +75,7 @@ object PersonalMemory {
         mode: MemoryMode = MemoryMode.PASSIVE,
         source: String = "user"
     ): Boolean {
-        val clean = fact.trim().replace(Regex("\\s+"), " ").take(400)
+        val clean = fact.trim().replace(Regex("\\s+"), " ").take(4000)
         if (clean.length < 3) return false
         val name = MemoryStore.slugify(clean.split(Regex("\\s+")).take(4).joinToString("-"))
         return MemoryStore.saveMemory(

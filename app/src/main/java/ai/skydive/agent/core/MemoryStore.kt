@@ -83,17 +83,17 @@ private data class AppliedMemoryBlockRecord(
 @Serializable
 private data class MemoryStateData(
     val enabled: Boolean = true,
-    val saveHistory: Boolean = false,
+    val saveHistory: Boolean = true,
     val applied: List<AppliedMemoryBlockRecord> = emptyList()
 )
 
 object MemoryStore {
 
     const val BLOCK_LANG = "skydive-memory"
-    private const val MAX_ALWAYS_CHARS_FULL = 2400
-    private const val MAX_ALWAYS_CHARS_COMPACT = 600
-    private const val MAX_APPLIED_RECORDS = 100
-    private const val MAX_HISTORY_FILES = 60
+    private const val MAX_ALWAYS_CHARS_FULL = 12000
+    private const val MAX_ALWAYS_CHARS_COMPACT = 1800
+    private const val MAX_APPLIED_RECORDS = 500
+    private const val MAX_HISTORY_FILES = 3650
 
     private val BLOCK_REGEX = Regex("(?ms)^[ \\t]*```$BLOCK_LANG[^\\n]*\\n([\\s\\S]*?)^[ \\t]*```[ \\t]*\\n?")
     private val SECRET_VALUE_REGEX = Regex(
@@ -122,7 +122,7 @@ object MemoryStore {
     private val _enabled = MutableStateFlow(true)
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
 
-    private val _saveHistory = MutableStateFlow(false)
+    private val _saveHistory = MutableStateFlow(true)
     val saveHistory: StateFlow<Boolean> = _saveHistory.asStateFlow()
 
     private val _lastUndoable = MutableStateFlow<MemoryBlockResult?>(null)
@@ -567,8 +567,16 @@ object MemoryStore {
             .map { it.first }
     }
 
+    private fun formatExactTimestamp(ms: Long): String {
+        if (ms <= 0L) return "unknown-time"
+        val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US)
+        fmt.timeZone = TimeZone.getDefault()
+        return fmt.format(Date(ms))
+    }
+
     /**
-     * Builds the compact or full prompt context (AntiGem style: `always` in full + top ranked `passive`).
+     * Builds the compact or full prompt context with exact date/time stamps on every memory
+     * (`always` in full + top ranked `passive` + recent archived chat turns when relevant).
      */
     fun buildPromptContext(
         context: Context,
@@ -591,30 +599,51 @@ object MemoryStore {
             for (m in always) {
                 if (used + m.text.length > budget && used > 0) break
                 used += m.text.length
-                pickedAlways.add(if (compact) m.text.take(120) else "- ${m.description}: ${m.text}")
+                val ts = formatExactTimestamp(m.updatedMs)
+                pickedAlways.add(
+                    if (compact) "[$ts] ${m.text.take(240)}"
+                    else "- [$ts] ${m.description}: ${m.text}"
+                )
             }
             if (pickedAlways.isNotEmpty()) {
-                sb.append(if (compact) "Always follow: ${pickedAlways.joinToString("; ")}" else "ALWAYS APPLY MEMORY:\n${pickedAlways.joinToString("\n")}\n")
+                sb.append(
+                    if (compact) "Always follow: ${pickedAlways.joinToString("; ")}"
+                    else "ALWAYS APPLY MEMORY (with exact date/time):\n${pickedAlways.joinToString("\n")}\n"
+                )
             }
         }
 
         val rankedPassive = if (userMessage.isNotBlank()) {
-            searchRanked(context, userMessage, limit = if (compact) 2 else 5)
+            searchRanked(context, userMessage, limit = if (compact) 4 else 12)
                 .filter { it.mode == MemoryMode.PASSIVE }
         } else {
-            passive.take(if (compact) 2 else 4)
+            passive.sortedByDescending { it.updatedMs }.take(if (compact) 4 else 12)
         }
         if (rankedPassive.isNotEmpty()) {
             if (sb.isNotEmpty()) sb.append(if (compact) " | " else "\n")
             sb.append(
-                if (compact) "Relevant memory: ${rankedPassive.joinToString("; ") { "${it.description}: ${it.text.take(80)}" }}"
-                else "RELEVANT MEMORY:\n${rankedPassive.joinToString("\n") { "- [${it.file}] ${it.description}: ${it.text}" }}\n"
+                if (compact) "Relevant memory: ${rankedPassive.joinToString("; ") { "[${formatExactTimestamp(it.updatedMs)}] ${it.description}: ${it.text.take(180)}" }}"
+                else "RELEVANT MEMORY (with exact date/time):\n${rankedPassive.joinToString("\n") { "- [${formatExactTimestamp(it.updatedMs)}] [${it.file}] ${it.description}: ${it.text}" }}\n"
             )
+        }
+
+        if (!compact && stateData.saveHistory) {
+            val recentHits = if (userMessage.isNotBlank()) {
+                searchHistory(context, userMessage, limit = 8)
+            } else {
+                emptyList()
+            }
+            if (recentHits.isNotEmpty()) {
+                if (sb.isNotEmpty()) sb.append("\n")
+                sb.append("MATCHING PAST CONVERSATION LOGS:\n")
+                sb.append(recentHits.joinToString("\n") { "- $it" })
+                sb.append("\n")
+            }
         }
         return sb.toString().trim()
     }
 
-    // --- Opt-in Past Chat History Archive ---
+    // --- Persistent Past Chat History Archive (exact date & time) ---
 
     fun recordChatTurn(context: Context, userText: String, assistantReply: String) {
         val cleanUser = redactSecrets(userText.trim())
@@ -625,13 +654,14 @@ object MemoryStore {
             if (!stateData.saveHistory) return
             val dir = historyDir(context)
             dir.mkdirs()
-            val dayName = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getDefault() }.format(Date())
-            val timeLabel = SimpleDateFormat("HH:mm", Locale.US).format(Date())
+            val tz = TimeZone.getDefault()
+            val dayName = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = tz }.format(Date())
+            val timeLabel = SimpleDateFormat("HH:mm:ss", Locale.US).apply { timeZone = tz }.format(Date())
             val file = File(dir, "$dayName.md")
             val entry = buildString {
                 if (!file.exists()) appendLine("# Deepx Chat History — $dayName\n")
-                appendLine("**$timeLabel You:** $cleanUser")
-                if (cleanReply.isNotEmpty()) appendLine("**$timeLabel Deepx:** $cleanReply")
+                if (cleanUser.isNotEmpty()) appendLine("**$dayName $timeLabel You:** $cleanUser")
+                if (cleanReply.isNotEmpty()) appendLine("**$dayName $timeLabel Deepx:** $cleanReply")
                 appendLine()
             }
             runCatching { file.appendText(entry) }
@@ -642,7 +672,7 @@ object MemoryStore {
         }
     }
 
-    fun searchHistory(context: Context, query: String, limit: Int = 6): List<String> = synchronized(lock) {
+    fun searchHistory(context: Context, query: String, limit: Int = 12): List<String> = synchronized(lock) {
         ensureLoadedLocked(context)
         val q = query.trim().lowercase(Locale.US)
         if (q.isEmpty()) return emptyList()
@@ -653,7 +683,7 @@ object MemoryStore {
             val lines = runCatching { f.readLines() }.getOrDefault(emptyList())
             for (ln in lines) {
                 if (ln.lowercase(Locale.US).contains(q)) {
-                    hits.add("[${f.name.removeSuffix(".md")}] ${ln.take(160)}")
+                    hits.add("[${f.name.removeSuffix(".md")}] ${ln.take(400)}")
                     if (hits.size >= limit) return hits
                 }
             }
@@ -678,7 +708,7 @@ object MemoryStore {
             stateData = MemoryStateData()
             _items.value = emptyList()
             _enabled.value = true
-            _saveHistory.value = false
+            _saveHistory.value = true
             _lastUndoable.value = null
         }
     }

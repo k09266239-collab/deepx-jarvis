@@ -81,7 +81,8 @@ object ScreenTargetResolver {
         setOf("about", "अबाउट"),
         setOf("paste", "पेस्ट"),
         setOf("0", "zero", "ज़ीरो", "जीरो", "शून्य", "०"),
-        setOf("ok", "okay", "got it", "ठीक है", "ओके")
+        setOf("ok", "okay", "got it", "ठीक है", "ओके"),
+        setOf("attach", "attachment", "add attachment", "add file", "upload file", "paperclip", "अटैच", "अटैचमेंट", "फाइल जोड़ें", "फ़ाइल जोड़ें")
     )
 
     private val REEL_EXCLUDE_IDS = setOf(

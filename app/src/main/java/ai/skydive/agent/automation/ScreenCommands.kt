@@ -7,21 +7,58 @@ object ScreenCommands {
     private val repeated = Regex("""^(?:(?:click|tap|tac|tack|press)[,\s]+)+""", RegexOption.IGNORE_CASE)
     private val reels = Regex("""(?:open|select|tap|click|press|go to) (?:on )?(?:the )?(?:instagram )?reels?(?: (?:option|tab|button|icon))?(?: (?:on|in) instagram)?""")
     private val send = Regex("""(?:click (?:on )?)?(?:the )?send(?: it| now| message| sms| mms)?(?: button| icon)?""")
-    private val sendLabels = setOf("send", "send message", "send prompt", "send sms", "send mms", "send by sim", "भेजें", "सेंड", "पठाउनुहोस्")
+    private val sendLabels = setOf(
+        "send", "send message", "send prompt", "send sms", "send mms", "send by sim",
+        "send now", "submit", "submit prompt", "भेजें", "सेंड", "पठाउनुहोस्"
+    )
+    private val sendNegativeTokens = listOf(
+        "mic", "microphone", "voice", "dictate", "record", "audio", "camera",
+        "attach", "paperclip", "emoji", "sticker", "gif", "stop", "cancel",
+        "money", "माइक", "वॉइस", "रिकॉर्ड", "कैमरा", "अटैच"
+    )
+    private val sendIds = setOf(
+        "send", "row_thread_composer_button_send", "row_thread_composer_send_button_container",
+        "row_thread_composer_send_button_icon", "direct_text_send_button", "send_message_button",
+        "send_button", "composer_send", "btn_send", "msg_send", "ib_send", "send_btn",
+        "compose_send", "send_msg_button"
+    )
     internal fun sendControl(id: String, text: String, description: String): Boolean {
-        val labels = listOf(text, description).map { it.trim().lowercase().removeSuffix(" button") }
-            .filter { it.isNotBlank() }
-        // A dual-purpose voice/send control must positively identify its current action.
+        val rawLabels = listOf(text, description).map { it.trim().lowercase() }.filter { it.isNotBlank() }
+        val shortId = id.substringAfterLast('/').lowercase()
+        if (sendNegativeTokens.any { tok -> rawLabels.any { it.contains(tok) } || shortId.contains(tok) }) return false
+        val labels = rawLabels.map { it.removeSuffix(" button").removeSuffix(" icon").trim() }.filter { it.isNotBlank() }
         if (labels.isNotEmpty()) return labels.all { it in sendLabels }
-        return id.substringAfterLast('/').lowercase() in setOf(
-            "send", "row_thread_composer_button_send", "row_thread_composer_send_button_container",
-            "row_thread_composer_send_button_icon", "direct_text_send_button", "send_message_button",
-            "send_button", "composer_send", "btn_send", "msg_send", "ib_send", "send_btn",
-            "compose_send", "send_msg_button")
+        return shortId in sendIds
     }
+    private val attachLabels = setOf(
+        "attach", "attachment", "add attachment", "add file", "upload file", "upload",
+        "add photos", "add photo", "add photos & files", "add", "plus", "paperclip",
+        "अटैच", "अटैचमेंट", "फ़ाइल जोड़ें", "फाइल जोड़ें", "जोड़ें"
+    )
+    private val attachNegativeTokens = listOf(
+        "send", "mic", "microphone", "voice", "dictate", "record", "audio",
+        "camera", "emoji", "sticker", "gif", "call", "video call", "stop", "cancel",
+        "भेजें", "सेंड", "माइक", "वॉइस", "कैमरा"
+    )
+    private val attachIds = setOf(
+        "input_attach_button", "attach", "attach_button", "btn_attach", "attachment_button",
+        "composer_attach", "add_button", "btn_add", "media_attach_button"
+    )
+    internal fun attachControl(id: String, text: String, description: String): Boolean {
+        val rawLabels = listOf(text, description).map { it.trim().lowercase() }.filter { it.isNotBlank() }
+        val shortId = id.substringAfterLast('/').lowercase()
+        if (attachNegativeTokens.any { tok -> rawLabels.any { it.contains(tok) } || shortId.contains(tok) }) return false
+        val labels = rawLabels.map { it.removeSuffix(" button").removeSuffix(" icon").trim() }.filter { it.isNotBlank() }
+        if (labels.isNotEmpty()) return labels.all { it in attachLabels }
+        return shortId in attachIds
+    }
+    private val attachCmd = Regex("""(?:click (?:on )?)?(?:the )?(?:attach(?:ment)?|add (?:a )?(?:file|photo|image|attachment)|paperclip|upload(?: file)?)(?: button| icon)?""")
     fun clean(text: String) = text.trim().replaceFirst(repeated, "click ")
     fun isSend(text: String) = clean(text).lowercase().trimEnd('.', '?', '!', '।').let {
         send.matches(it) || it in setOf("click send it","click send message","click भेजें","भेजें","सेंड","पठाउनुहोस्","सेंड करो","भेज दो","send kar do","click on send","click on the send button")
+    }
+    fun isAttach(text: String) = clean(text).lowercase().trimEnd('.', '?', '!', '।').let {
+        attachCmd.matches(it) || it in setOf("click attach", "click attachment", "click paperclip", "click अटैच", "अटैच", "अटैचमेंट", "फाइल जोड़ो", "फ़ाइल जोड़ो", "फाइल अटैच करो", "फ़ाइल अटैच करो")
     }
     fun isReels(text: String) = reels.matches(clean(text).lowercase().trimEnd('.', '?', '!'))
     fun isNumber(text: String) = Regex("""(?i)(?:open (?:whatsapp|messenger) (?:and )?)?(?:analy[sz]e (?:the )?screen and )?(?:tell me|read|show me|what is) (?:the |a )?(?:phone |mobile )?number(?: on (?:my |the )?screen)?[?.!]*""").matches(text.trim())

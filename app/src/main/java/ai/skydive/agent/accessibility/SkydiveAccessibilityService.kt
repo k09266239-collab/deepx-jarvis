@@ -1597,7 +1597,8 @@ class SkydiveAccessibilityService : AccessibilityService() {
         val comp = composerRect
         val chosenPair = candidates.singleOrNull { (_, bounds) ->
             comp != null && draft.isNotBlank() &&
-                bounds.centerY() in (comp.top - bandTolPx / 2)..(comp.bottom + bandTolPx / 2)
+                bounds.centerX() >= comp.left &&
+                bounds.centerY() in (comp.top - bandTolPx / 2)..(comp.bottom + bandTolPx)
         }
         return try {
             val field = composer

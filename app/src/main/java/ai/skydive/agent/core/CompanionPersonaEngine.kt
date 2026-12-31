@@ -171,10 +171,12 @@ object CompanionPersonaEngine {
                 "UNIVERSAL POLYGLOT FLUENCY: Instantly detect and reply natively in the EXACT language requested or spoken — Hindi, Hinglish, Urdu, Bengali (Bangladeshi/Indian), Nepali, English, Tamil, Telugu, Marathi, Gujarati, Punjabi, Spanish, Japanese, Korean, French, Arabic, or any world language. Switch mid-task or mid-page immediately on the very first word with zero lag, zero apology, and zero recap."
         }
 
+        val writtenMemory = MemoryStore.buildPromptContext(context, compact = false)
         val profileBlock = buildString {
             if (ownerRole.isNotBlank()) append("\nAbout them: $ownerRole")
-            if (customStyle.isNotBlank()) append("\nTheir personal instructions: $customStyle")
-            if (vaultDigest.isNotBlank()) append("\nThings you remember about them:\n${vaultDigest.take(500)}")
+            if (customStyle.isNotBlank()) append("\nPERSONALITY PROMPT (FOLLOW IN ALL CHATS & LIVE VOICE):\n$customStyle")
+            if (writtenMemory.isNotBlank()) append("\nUSER-WRITTEN PERSISTENT MEMORY (ALWAYS USE IN NORMAL & LIVE CHATS, WITH EXACT DATE/TIME):\n$writtenMemory")
+            if (vaultDigest.isNotBlank()) append("\nThings you remember about them:\n${vaultDigest.take(4000)}")
             if (liveScreenContext.isNotBlank()) append("\nLIVE_SCREEN_NOW:\n${liveScreenContext.take(650)}")
         }
 

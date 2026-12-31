@@ -298,7 +298,7 @@ object AgentPrefs {
         prefs(context).getString(KEY_CUSTOM_INSTRUCTIONS, "")?.trim().orEmpty()
 
     fun setCustomInstructions(context: Context, instructions: String) {
-        prefs(context).edit().putString(KEY_CUSTOM_INSTRUCTIONS, instructions.trim().take(420)).apply()
+        prefs(context).edit().putString(KEY_CUSTOM_INSTRUCTIONS, instructions.trim().take(4000)).apply()
     }
 
     fun ownerProfileSummary(context: Context, compact: Boolean = false): String {
@@ -308,7 +308,7 @@ object AgentPrefs {
         val parts = ArrayList<String>()
         if (name.isNotBlank()) parts.add("Owner: $name")
         if (role.isNotBlank()) parts.add("About/Work: ${role.take(if (compact) 60 else 140)}")
-        if (custom.isNotBlank()) parts.add("Custom instructions: ${custom.take(if (compact) 110 else 420)}")
+        if (custom.isNotBlank()) parts.add("Personality prompt: ${custom.take(if (compact) 400 else 4000)}")
         return parts.joinToString(if (compact) ". " else "\n")
     }
 
