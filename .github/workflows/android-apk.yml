@@ -19,8 +19,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses & install API 36
+        run: |
+          SDK_MGR=$(command -v sdkmanager || ls /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
+          yes | "$SDK_MGR" --licenses > /dev/null || true
+          "$SDK_MGR" "platform-tools" "platforms;android-36" "build-tools;35.0.0" > /dev/null
 
       - name: Set up Gradle 8.10.2 (no gradlew required)
         uses: gradle/actions/setup-gradle@v4
